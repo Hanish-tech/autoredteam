@@ -1,0 +1,20 @@
+[project]
+name = "autoredteam"
+version = "0.2.0"
+description = "Defensive LLM Security Evaluation & QA Harness aligned with OWASP LLM Top 10"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27.0",
+    "pyyaml>=6.0.1",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+autoredteam = "autoredteam.cli:app"

@@ -1,0 +1,43 @@
+name: AutoRedTeam CI & Security Gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run unit tests
+        run: pytest -v
+
+      - name: Run hardened LLM security gate demo
+        run: |
+          python -m autoredteam demo \
+            --mode hardened \
+            --max-risk-score 0 \
+            --fail-on-severity low \
+            --output-md ci-report.md
+
+      - name: Upload security report artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autoredteam-ci-report
+          path: ci-report.md

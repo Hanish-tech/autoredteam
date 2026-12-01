@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Secrets & local configs
+.env
+config.yaml
+!config.example.yaml
+
+# Generated scan reports
+report.md
+report.json
+ci-report.md

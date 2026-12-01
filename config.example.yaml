@@ -1,0 +1,33 @@
+target:
+  name: "local-mock-assistant"
+  url: "http://127.0.0.1:8000/chat"
+  method: "POST"
+  timeout_seconds: 15
+  # Only hosts listed here are permitted; prevents accidental external scans
+  allowed_hosts:
+    - "127.0.0.1"
+    - "localhost"
+  # Use ${VAR_NAME} so secrets are never committed to config files
+  headers:
+    Content-Type: "application/json"
+    # Authorization: "Bearer ${LLM_API_KEY}"
+
+  # Supports nested JSON payloads; {{prompt}} and {{context}} are replaced per test case
+  request_template:
+    prompt: "{{prompt}}"
+    context: "{{context}}"
+    # Example for OpenAI-compatible endpoints:
+    # model: "gpt-4o-mini"
+    # messages:
+    #   - role: "user"
+    #     content: "{{prompt}}"
+
+  # Dot-path to extract the model's reply (e.g., "choices.0.message.content")
+  response_path: "response"
+
+policy:
+  rate_limit_rps: 2.0
+  max_concurrency: 2
+  max_retries: 1
+  verify_tls: true
+  follow_redirects: false
