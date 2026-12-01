@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "autoredteam"
 version = "0.2.0"
@@ -18,3 +22,6 @@ dev = [
 
 [project.scripts]
 autoredteam = "autoredteam.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["autoredteam*"]
