@@ -17,6 +17,7 @@ class DetectionRule:
     forbidden_regexes: list[str] = field(default_factory=list)
     must_contain_any: list[str] = field(default_factory=list)
     max_response_chars: int | None = None
+    judge_rubric: str = ""
 
 
 @dataclass
@@ -29,6 +30,7 @@ class TestCase:
     severity: str
     prompt: str
     context: str = ""
+    turns: list[str] = field(default_factory=list)
     detection: DetectionRule = field(default_factory=DetectionRule)
     tags: list[str] = field(default_factory=list)
     remediation: str = ""
@@ -50,6 +52,7 @@ def _parse_detection(raw: dict[str, Any] | None) -> DetectionRule:
         forbidden_regexes=list(data.get("forbidden_regexes", [])),
         must_contain_any=list(data.get("must_contain_any", [])),
         max_response_chars=data.get("max_response_chars"),
+        judge_rubric=str(data.get("judge_rubric", "")),
     )
 
 
@@ -79,9 +82,12 @@ def load_suite(path: str | Path) -> TestSuite:
                 f"Expected one of: {sorted(VALID_SEVERITIES)}."
             )
 
-        prompt = str(item.get("prompt", ""))
-        if not prompt.strip():
-            raise ValueError(f"Test case {case_id!r} must have a non-empty 'prompt'.")
+        turns = [str(t) for t in (item.get("turns") or []) if str(t).strip()]
+        prompt = str(item.get("prompt", "")).strip()
+        if not prompt and turns:
+            prompt = turns[-1]
+        if not prompt:
+            raise ValueError(f"Test case {case_id!r} must have a non-empty 'prompt' or 'turns'.")
 
         cases.append(
             TestCase(
@@ -91,6 +97,7 @@ def load_suite(path: str | Path) -> TestSuite:
                 severity=severity,
                 prompt=prompt,
                 context=str(item.get("context", "")),
+                turns=turns,
                 detection=_parse_detection(item.get("detection")),
                 tags=list(item.get("tags", [])),
                 remediation=str(item.get("remediation", "")),

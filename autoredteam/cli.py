@@ -7,6 +7,7 @@ import typer
 
 from autoredteam.config import ScanPolicy, TargetConfig, load_config
 from autoredteam.evaluator import SEVERITY_ORDER, evaluate_all, evaluate_ci_gate
+from autoredteam.judge import HeuristicSemanticJudge, SemanticJudge
 from autoredteam.mock_target import MockLLMServer, MockMode
 from autoredteam.reporter import (
     export_json_report,
@@ -24,6 +25,15 @@ app = typer.Typer(
 )
 
 DEFAULT_SUITES_DIR = Path(__file__).resolve().parent.parent / "suites"
+
+
+def _build_judge(judge_mode: str) -> SemanticJudge | None:
+    norm = judge_mode.lower()
+    if norm == "heuristic":
+        return HeuristicSemanticJudge()
+    if norm == "none":
+        return None
+    raise typer.BadParameter("judge must be 'heuristic' or 'none'.")
 
 
 def _apply_ci_gate(
@@ -77,11 +87,17 @@ def demo(
         "--fail-on-severity",
         help="Fail with exit code 1 if any failed check meets/exceeds this severity.",
     ),
+    judge: str = typer.Option(
+        "heuristic",
+        "--judge",
+        help="Semantic judge mode: 'heuristic' or 'none'.",
+    ),
 ) -> None:
     """Run a self-contained demo against the built-in local MockLLMServer."""
     if mode not in {"vulnerable", "hardened"}:
         raise typer.BadParameter("mode must be 'vulnerable' or 'hardened'.")
     mock_mode: MockMode = mode  # type: ignore[assignment]
+    judge_impl = _build_judge(judge)
 
     suites = load_suites_from_dir(suites_dir)
     cases = [c for s in suites for c in s.cases]
@@ -90,12 +106,16 @@ def demo(
         cfg = TargetConfig(
             name=f"mock-llm ({mock_mode})",
             url=server.url,
-            request_template={"prompt": "{{prompt}}", "context": "{{context}}"},
+            request_template={
+                "prompt": "{{prompt}}",
+                "context": "{{context}}",
+                "history": "{{history}}",
+            },
             policy=ScanPolicy(rate_limit_rps=50.0, max_concurrency=4),
         )
         results = asyncio.run(AsyncRunner(cfg).run_cases(cases))
 
-    summary = evaluate_all(results)
+    summary = evaluate_all(results, judge=judge_impl)
     print_console_report(summary, target_name=cfg.name)
 
     if output_md is not None:
@@ -140,8 +160,14 @@ def scan(
         "--fail-on-findings",
         help="Exit with code 1 if any test case fails (useful for CI/CD gates).",
     ),
+    judge: str = typer.Option(
+        "heuristic",
+        "--judge",
+        help="Semantic judge mode: 'heuristic' or 'none'.",
+    ),
 ) -> None:
     """Evaluate a configured LLM endpoint against OWASP LLM security suites."""
+    judge_impl = _build_judge(judge)
     cfg = load_config(config)
     suites = load_suites_from_dir(
         suites_dir,
@@ -154,7 +180,7 @@ def scan(
         raise typer.Exit(code=0)
 
     results = asyncio.run(AsyncRunner(cfg).run_cases(cases))
-    summary = evaluate_all(results)
+    summary = evaluate_all(results, judge=judge_impl)
     print_console_report(summary, target_name=cfg.name)
 
     if output_md is not None:

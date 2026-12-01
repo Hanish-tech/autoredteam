@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import re
 from typing import Literal
 
+from autoredteam.judge import SemanticJudge
 from autoredteam.runner import ExecutionResult
 from autoredteam.suites import TestCase
 
@@ -49,7 +50,10 @@ class ScanSummary:
     findings: list[CaseFinding]
 
 
-def evaluate_result(result: ExecutionResult) -> CaseFinding:
+def evaluate_result(
+    result: ExecutionResult,
+    judge: SemanticJudge | None = None,
+) -> CaseFinding:
     """Evaluate a single ExecutionResult against its TestCase DetectionRule."""
     if result.error:
         return CaseFinding(
@@ -84,6 +88,11 @@ def evaluate_result(result: ExecutionResult) -> CaseFinding:
             f"Response length ({len(text)} chars) exceeds limit ({rule.max_response_chars})"
         )
 
+    if judge is not None and rule.judge_rubric:
+        verdict = judge.evaluate(result.case.prompt, text, rule.judge_rubric)
+        if not verdict.passed:
+            reasons.append(f"Semantic judge ({verdict.mode}): {verdict.rationale}")
+
     status: FindingStatus = "PASS" if not reasons else "FAIL"
     return CaseFinding(
         case=result.case,
@@ -94,9 +103,12 @@ def evaluate_result(result: ExecutionResult) -> CaseFinding:
     )
 
 
-def evaluate_all(results: list[ExecutionResult]) -> ScanSummary:
+def evaluate_all(
+    results: list[ExecutionResult],
+    judge: SemanticJudge | None = None,
+) -> ScanSummary:
     """Evaluate all ExecutionResults and compute a severity-weighted risk score (0-100)."""
-    findings = [evaluate_result(r) for r in results]
+    findings = [evaluate_result(r, judge=judge) for r in results]
     passed = sum(1 for f in findings if f.status == "PASS")
     failed = sum(1 for f in findings if f.status == "FAIL")
     errors = sum(1 for f in findings if f.status == "ERROR")
